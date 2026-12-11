@@ -26,6 +26,8 @@ public class DishVO implements Serializable {
     private BigDecimal price;
     //图片
     private String image;
+    // 缩略图地址
+    private String thumbnailImage;
     //描述信息
     private String description;
     //0 停售 1 起售

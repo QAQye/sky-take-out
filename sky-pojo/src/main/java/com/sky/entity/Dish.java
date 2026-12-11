@@ -33,6 +33,9 @@ public class Dish implements Serializable {
     //图片
     private String image;
 
+    // 缩略图地址
+    private String thumbnailImage;
+
     //描述信息
     private String description;
 

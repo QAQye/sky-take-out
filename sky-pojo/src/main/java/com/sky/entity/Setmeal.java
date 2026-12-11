@@ -39,6 +39,8 @@ public class Setmeal implements Serializable {
     //图片
     private String image;
 
+    private String thumbnailImage;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

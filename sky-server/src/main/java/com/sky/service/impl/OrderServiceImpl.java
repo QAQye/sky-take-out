@@ -1,0 +1,98 @@
+package com.sky.service.impl;
+
+import com.sky.constant.MessageConstant;
+import com.sky.context.BaseContext;
+import com.sky.dto.OrdersSubmitDTO;
+import com.sky.entity.*;
+import com.sky.exception.AddressBookBusinessException;
+import com.sky.exception.ShoppingCartBusinessException;
+import com.sky.mapper.*;
+import com.sky.service.OrderService;
+import com.sky.vo.OrderSubmitVO;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+
+@Service
+public class OrderServiceImpl implements OrderService {
+    @Autowired
+    OrderMapper orderMapper;
+    @Autowired
+    OrderDtailMapper orderDtailMapper;
+    @Autowired
+    ShoppingCartMapper shoppingCartMapper;
+    @Autowired
+    AddressBookMapper addressBookMapper;
+    @Autowired
+    private UserMapper userMapper;
+
+    @Transactional
+    @Override
+    public OrderSubmitVO submit(OrdersSubmitDTO ordersSubmitDTO) {
+        Orders order =new Orders();
+        order.setUserId(BaseContext.getCurrentId());
+        order.setAddressBookId(ordersSubmitDTO.getAddressBookId());
+        //处理各种异常情况，购物车和地址铺不能为空
+        AddressBook addressBook = addressBookMapper.getById(order.getAddressBookId());
+        List<ShoppingCart> shoppingCarts = shoppingCartMapper.getByUserId(order.getUserId());
+        if(addressBook==null){
+            //抛出业务异常
+            throw new AddressBookBusinessException(MessageConstant.ADDRESS_BOOK_IS_NULL);
+        }
+        if(shoppingCarts==null||shoppingCarts.size()==0){
+            throw  new ShoppingCartBusinessException(MessageConstant.SHOPPING_CART_IS_NULL);
+        }
+        //向订单表中插入一条数据
+        BeanUtils.copyProperties(ordersSubmitDTO,order);
+//        使用Java中自带的uuid工具自动生成一个重复率极低的uuid
+        String orderNumber = UUID.randomUUID().toString().replace("-", "");
+        order.setNumber(orderNumber);
+        order.setOrderTime(LocalDateTime.now());
+//        设置当前的状态是未支付的状态
+        order.setPayStatus(Orders.UN_PAID);
+//        订单状态为待付款
+        order.setStatus(Orders.PENDING_PAYMENT);
+        User user =userMapper.getById(BaseContext.getCurrentId());
+        order.setAddress(addressBook.getDistrictName());
+        order.setPhone(addressBook.getPhone());
+        order.setUserName(user.getName());
+        order.setConsignee(addressBook.getConsignee());
+        orderMapper.add(order);
+//      ---------------------  向订单明细表中插入n条数据 ------------------------
+        OrderDetail orderDetail=new OrderDetail();
+        orderDetail.setOrderId(order.getId());
+        shoppingCarts.forEach((carts)->{
+            orderDetail.setName(carts.getName());
+            if(carts.getDishId()!=null){
+                orderDetail.setDishId(carts.getDishId());
+            }
+            if(carts.getDishFlavor()!=null){
+                orderDetail.setDishFlavor(carts.getDishFlavor());
+            }
+            if(carts.getSetmealId()!=null){
+                orderDetail.setSetmealId(carts.getSetmealId());
+            }
+            orderDetail.setNumber(carts.getNumber());
+            orderDetail.setAmount(carts.getAmount());
+            orderDetail.setImage(carts.getImage());
+            orderDtailMapper.add(orderDetail);
+        });
+        //清空当前用户的购物车
+        shoppingCartMapper.clean(order.getUserId());
+
+        //返回的vo数据
+        OrderSubmitVO orderSubmitVO = new OrderSubmitVO();
+        orderSubmitVO.setId(order.getId());
+        orderSubmitVO.setOrderAmount(order.getAmount());
+        orderSubmitVO.setOrderNumber(order.getNumber());
+        orderSubmitVO.setOrderTime(order.getOrderTime());
+        return orderSubmitVO;
+    }
+
+}

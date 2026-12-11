@@ -5,9 +5,9 @@
 <mapper namespace="com.sky.mapper.DishMapper">
 <!--    这个参数可以获得插入是所生成的主键值,让然后将主键值赋值给id-->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        insert into dish (name,category_id,description,image,price,create_time,update_time,create_user,update_user,status)
+        insert into dish (name,category_id,description,image,thumbnail_image,price,create_time,update_time,create_user,update_user,status)
         values
-            (#{name},#{categoryId},#{description},#{image},#{price},#{createTime},#{updateTime},#{createUser},#{updateUser},#{status})
+            (#{name},#{categoryId},#{description},#{image},#{thumbnailImage},#{price},#{createTime},#{updateTime},#{createUser},#{updateUser},#{status})
     </insert>
     <select id="querryDish" resultType="com.sky.vo.DishVO">
         select 
@@ -59,6 +59,9 @@
             </if>
             <if test="image!=null">
                 image=#{image},
+            </if>
+            <if test="thumbnailImage!=null">
+                thumbnail_image=#{thumbnailImage}
             </if>
             <if test="description!=null">
                 description=#{description},

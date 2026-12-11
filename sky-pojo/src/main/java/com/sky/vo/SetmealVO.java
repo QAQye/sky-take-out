@@ -36,6 +36,8 @@ public class SetmealVO implements Serializable {
 
     //图片
     private String image;
+    // 缩略图地址
+    private String thumbnailImage;
 
     //更新时间
     private LocalDateTime updateTime;

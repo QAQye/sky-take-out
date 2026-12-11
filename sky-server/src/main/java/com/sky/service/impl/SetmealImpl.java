@@ -38,11 +38,11 @@ public class SetmealImpl implements SetmealService {
 
         PageHelper.startPage(setmealPageQueryDTO.getPage(),setmealPageQueryDTO.getPageSize());
         Page<SetmealVO> setmeals= setmealMapper.pageQuery(setmealPageQueryDTO);
-        setmeals.forEach((e)->{
-            String imageUrl=e.getImage();
-            e.setImage(aliOssUtil.thumbnailUrl(imageUrl,40,40));
-        }
-        );
+//        setmeals.forEach((e)->{
+//            String imageUrl=e.getImage();
+//            e.setImage(aliOssUtil.thumbnailUrl(imageUrl,40,40));
+//        }
+//        );
 //        返回page结果的总页数以及返会对应的结果数组
         return new PageResult(setmeals.getTotal(),setmeals.getResult());
     }

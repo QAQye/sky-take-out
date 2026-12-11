@@ -29,6 +29,8 @@ public class SetmealDTO implements Serializable {
 
     //图片
     private String image;
+    //缩略图
+    private String thumbnailImage;
 
     //套餐菜品关系
     private List<SetmealDish> setmealDishes = new ArrayList<>();

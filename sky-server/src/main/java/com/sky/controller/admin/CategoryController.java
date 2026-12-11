@@ -68,5 +68,4 @@ public class CategoryController {
         List<Category> categories =categoryService.getCategoryList(type);
         return Result.success(categories);
     }
-
 }
