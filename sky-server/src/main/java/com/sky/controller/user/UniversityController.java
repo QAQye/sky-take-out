@@ -2,6 +2,7 @@ package com.sky.controller.user;
 
 
 import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponse;
+import com.aliyun.dypnsapi20170525.models.SendSmsVerifyCodeResponseBody;
 import com.sky.constant.CodeConstant;
 import com.sky.context.BaseContext;
 import com.sky.result.Result;
@@ -42,18 +43,23 @@ public class UniversityController {
     public Result sendCode(@RequestParam String phone){
         String code = AliMessageUtil.buildCode();
         try {
+            String key="code"+phone;
+            redisTemplate.opsForValue().set(key, code, Long.parseLong(CodeConstant.LOGIN_EXPIRATION_TIME)*60, TimeUnit.SECONDS);
             SendSmsVerifyCodeResponse response= messageUtil.sendMessage(phone,code, CodeConstant.LOGIN_EXPIRATION_TIME);
+            SendSmsVerifyCodeResponseBody body = response.getBody();
             // 检查阿里云返回的请求状态
             if (response == null){
                 return Result.error("验证码发送失败，请稍后重试");
+            }
+            else if (!Boolean.TRUE.equals(body.getSuccess())
+                    || !"OK".equals(body.getCode())){
+                return Result.error(body.getMessage());
             }
         } catch (Exception e) {
             log.error("发送短信验证码异常", e);
             // 这句话返回给前端展示
             return Result.error("验证码发送失败，请稍后重试");
         }
-        String key="code"+phone;
-        redisTemplate.opsForValue().set(key, code, Long.parseLong(CodeConstant.LOGIN_EXPIRATION_TIME)*60, TimeUnit.SECONDS);
         return Result.success();
     }
 

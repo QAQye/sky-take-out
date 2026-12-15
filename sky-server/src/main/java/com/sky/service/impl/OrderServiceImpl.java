@@ -2,6 +2,7 @@ package com.sky.service.impl;
 
 import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
+import com.sky.dto.OrdersPaymentDTO;
 import com.sky.dto.OrdersSubmitDTO;
 import com.sky.entity.*;
 import com.sky.exception.AddressBookBusinessException;
@@ -95,4 +96,13 @@ public class OrderServiceImpl implements OrderService {
         return orderSubmitVO;
     }
 
+    @Override
+    @Transactional
+    public String pay(OrdersPaymentDTO ordersPaymentDTO) {
+        orderMapper.setPayMethod(ordersPaymentDTO.getOrderNumber(),ordersPaymentDTO.getPayMethod());
+        orderMapper.updatePayStatus(ordersPaymentDTO.getOrderNumber(),1);
+        orderMapper.updateOrderStatus(ordersPaymentDTO.getOrderNumber(),2);
+        String delivery= orderMapper.getDeliveryByNumber(ordersPaymentDTO.getOrderNumber());
+        return delivery;
+    }
 }

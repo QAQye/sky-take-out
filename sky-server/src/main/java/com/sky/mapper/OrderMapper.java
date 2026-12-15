@@ -2,8 +2,18 @@ package com.sky.mapper;
 
 import com.sky.entity.Orders;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface OrderMapper {
     public void add(Orders order);
+    @Update("update orders set pay_status=#{i} where number=#{orderNumber}")
+    void updatePayStatus(String orderNumber, int i);
+    @Update("update orders set status=#{i} where number=#{orderNumber}")
+    void updateOrderStatus(String orderNumber, int i);
+    @Select("select orders.estimated_delivery_time from orders where number=#{orderNumber}")
+    String getDeliveryByNumber(String orderNumber);
+    @Update("update orders set pay_method=#{payMethod} where number=#{orderNumber}")
+    void setPayMethod(String orderNumber, Integer payMethod);
 }
