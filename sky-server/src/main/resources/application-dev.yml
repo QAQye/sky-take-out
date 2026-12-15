@@ -12,6 +12,12 @@ sky:
     access-key-id: ${ALIBABA_CLOUD_ACCESS_KEY_ID}
     access-key-secret: ${ALIBABA_CLOUD_ACCESS_KEY_SECRET}
     bucket-name: heima-cangqiong9
+  alimessage:
+    endpoint: dypnsapi.aliyuncs.com
+    access-key-id: ${ALIBABA_CLOUD_ACCESS_KEY_ID}
+    access-key-secret: ${ALIBABA_CLOUD_ACCESS_KEY_SECRET}
+    sign-name: 恒创联众
+    template-code: 100001
   redis:
     host: localhost
     port: 6379

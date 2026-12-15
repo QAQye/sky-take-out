@@ -55,6 +55,12 @@ sky:
     access-key-id: ${sky.alioss.access-key-id}
     access-key-secret: ${sky.alioss.access-key-secret}
     bucket-name: ${sky.alioss.bucket-name}
+  alimessage:
+    endpoint: ${sky.alimessage.endpoint}
+    access-key-id: ${sky.alimessage.access-key-id}
+    access-key-secret: ${sky.alimessage.access-key-secret}
+    sign-name: ${sky.alimessage.sign-name}
+    template-code: ${sky.alimessage.template-code}
 wechat:
   appid: ${sky.wechat.appid}
   secret: ${sky.wechat.secret}

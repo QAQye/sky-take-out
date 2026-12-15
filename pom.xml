@@ -105,6 +105,12 @@
                 <version>${jaxb-api}</version>
             </dependency>
 
+<!--            短信验证服务-->
+             <dependency>
+                <groupId>com.aliyun</groupId>
+                <artifactId>dypnsapi20170525</artifactId>
+                <version>3.0.0</version>
+            </dependency>
             <!-- poi -->
             <dependency>
                 <groupId>org.apache.poi</groupId>
