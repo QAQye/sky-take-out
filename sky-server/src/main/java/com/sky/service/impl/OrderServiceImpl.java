@@ -1,21 +1,27 @@
 package com.sky.service.impl;
 
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
+import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.dto.OrdersPaymentDTO;
 import com.sky.dto.OrdersSubmitDTO;
 import com.sky.entity.*;
 import com.sky.exception.AddressBookBusinessException;
 import com.sky.exception.ShoppingCartBusinessException;
 import com.sky.mapper.*;
+import com.sky.result.PageResult;
 import com.sky.service.OrderService;
 import com.sky.vo.OrderSubmitVO;
+import com.sky.vo.OrderVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -104,5 +110,49 @@ public class OrderServiceImpl implements OrderService {
         orderMapper.updateOrderStatus(ordersPaymentDTO.getOrderNumber(),2);
         String delivery= orderMapper.getDeliveryByNumber(ordersPaymentDTO.getOrderNumber());
         return delivery;
+    }
+
+    @Override
+    public OrderVO searchOrder(Long id) {
+        Orders order=orderMapper.getById(id);
+        OrderVO orderVO=new OrderVO();
+        List<OrderDetail>  orderDetails=orderDtailMapper.getByOrderId(id);
+        BeanUtils.copyProperties(order,orderVO);
+        StringBuilder orderDish = new StringBuilder();
+//        后端计算生成每一个的数量以及列出详细的物品
+        orderDetails.forEach(detail -> {
+            orderDish.append(detail.getName())
+                    .append("*")
+                    .append(detail.getNumber())
+                    .append(";");
+        });
+        String orderdishes=orderDish.toString();
+        orderVO.setOrderDetailList(orderDetails);
+        orderVO.setOrderDishes(orderdishes);
+        return orderVO;
+    }
+
+    @Override
+    public PageResult historyListPage(OrdersPageQueryDTO ordersPageQueryDTO) {
+        PageHelper.startPage(ordersPageQueryDTO.getPage(),ordersPageQueryDTO.getPageSize());
+        Page<Orders> orders = orderMapper.queryorder(ordersPageQueryDTO);
+        List<OrderVO> orderVOS=new ArrayList<>();
+        orders.forEach((item)->{
+            OrderVO orderVo=new OrderVO();
+            List<OrderDetail> orderDetails=orderDtailMapper.getByOrderId(item.getId());
+            BeanUtils.copyProperties(item,orderVo);
+            orderVo.setOrderDetailList(orderDetails);
+            StringBuilder orderDish = new StringBuilder();
+            orderDetails.forEach(detail -> {
+                orderDish.append(detail.getName())
+                        .append("*")
+                        .append(detail.getNumber())
+                        .append(";");
+            });
+            String orderdishes=orderDish.toString();
+            orderVo.setOrderDishes(orderdishes);
+            orderVOS.add(orderVo);
+        });
+        return new PageResult(orders.getTotal(),orderVOS);
     }
 }
