@@ -4,6 +4,7 @@ import com.github.pagehelper.Page;
 import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.entity.Orders;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 import org.springframework.core.annotation.Order;
@@ -23,4 +24,6 @@ public interface OrderMapper {
     Orders getById(Long id);
 
     Page<Orders> queryorder(OrdersPageQueryDTO ordersPageQueryDTO);
+    // 增加一个新增条件的更新
+    void update(Orders order);
 }

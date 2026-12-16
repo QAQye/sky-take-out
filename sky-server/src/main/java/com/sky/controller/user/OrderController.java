@@ -37,14 +37,30 @@ public class OrderController {
         String delivery=orderService.pay(ordersPaymentDTO);
         return Result.success(delivery);
     }
+    @ApiOperation("查看订单")
     @GetMapping("/orderDetail/{id}")
     public Result<OrderVO> searchOrder(@PathVariable("id") Long id){
         OrderVO orderVO= orderService.searchOrder(id);
         return Result.success(orderVO);
     }
+    @ApiOperation("查看历史订单")
     @GetMapping("/historyOrders")
-    public Result<PageResult> history(@RequestBody  OrdersPageQueryDTO ordersPageQueryDTO){
+    public Result<PageResult> history(OrdersPageQueryDTO ordersPageQueryDTO){
         PageResult pageResult=orderService.historyListPage(ordersPageQueryDTO);
         return Result.success(pageResult);
+    }
+//    业务规则：
+//    待支付和待接单的状态下用户可以直接取消订单
+    @ApiOperation("取消订单")
+    @PutMapping("/cancel/{id}")
+    public Result cancelOrder(@PathVariable("id") Long id){
+        orderService.cancelOrder(id);
+        return Result.success();
+    }
+    @ApiOperation("再来一单")
+    @PostMapping("/repetition/{id}")
+    public Result repetition(@PathVariable("id") Long id){
+        orderService.repetition(id);
+        return Result.success();
     }
 }

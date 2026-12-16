@@ -9,14 +9,17 @@ import com.sky.dto.OrdersPaymentDTO;
 import com.sky.dto.OrdersSubmitDTO;
 import com.sky.entity.*;
 import com.sky.exception.AddressBookBusinessException;
+import com.sky.exception.OrderBusinessException;
 import com.sky.exception.ShoppingCartBusinessException;
 import com.sky.mapper.*;
 import com.sky.result.PageResult;
 import com.sky.service.OrderService;
+import com.sky.service.ShoppingCartService;
 import com.sky.vo.OrderSubmitVO;
 import com.sky.vo.OrderVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -106,8 +109,8 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public String pay(OrdersPaymentDTO ordersPaymentDTO) {
         orderMapper.setPayMethod(ordersPaymentDTO.getOrderNumber(),ordersPaymentDTO.getPayMethod());
-        orderMapper.updatePayStatus(ordersPaymentDTO.getOrderNumber(),1);
-        orderMapper.updateOrderStatus(ordersPaymentDTO.getOrderNumber(),2);
+        orderMapper.updatePayStatus(ordersPaymentDTO.getOrderNumber(),Orders.PAID);
+        orderMapper.updateOrderStatus(ordersPaymentDTO.getOrderNumber(),Orders.TO_BE_CONFIRMED);
         String delivery= orderMapper.getDeliveryByNumber(ordersPaymentDTO.getOrderNumber());
         return delivery;
     }
@@ -154,5 +157,66 @@ public class OrderServiceImpl implements OrderService {
             orderVOS.add(orderVo);
         });
         return new PageResult(orders.getTotal(),orderVOS);
+    }
+
+    @Override
+    @Transactional
+    public void cancelOrder(Long id) {
+        Orders orders=orderMapper.getById(id);
+        Orders order =new Orders();
+        if (orders ==null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        if(orders.getUserId()!=BaseContext.getCurrentId()){
+            throw new RuntimeException("禁止操作别人的订单！");
+        }
+        if(orders.getStatus()>4){
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        } else if (orders.getStatus()==Orders.CONFIRMED) {
+            throw new OrderBusinessException("商家已经接单，请联系商家处理退款");
+        }else if (orders.getStatus()==Orders.DELIVERY_IN_PROGRESS) {
+            throw new OrderBusinessException("订单已经在派送中，请联系商家进行处理");
+        }
+//        订单状态：1待付款、2待接单、3已接单、4派送中、5已完成，6已取消
+//        pay_statustinyint支付状态0未支付 1已支付 2退款
+        else if(orders.getStatus()==Orders.PENDING_PAYMENT&&orders.getPayStatus()==Orders.UN_PAID){
+            order.setStatus(Orders.CANCELLED);
+        }
+        else if(orders.getStatus()==Orders.TO_BE_CONFIRMED&&orders.getPayStatus()==Orders.PAID){
+//            完成相关的退款操作，这里因为没有办法完成只能模拟一下
+            order.setStatus(Orders.CANCELLED);
+            order.setPayStatus(Orders.REFUND);
+        }else {
+            throw new OrderBusinessException("取消出现未知错误");
+        }
+        order.setId(id);
+        order.setCancelReason("用户取消");
+        order.setCancelTime(LocalDateTime.now());
+        orderMapper.update(order);
+    }
+
+    @Override
+    @Transactional
+    public void repetition(Long id) {
+        Orders orders=orderMapper.getById(id);
+        if (orders ==null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        if(orders.getUserId()!=BaseContext.getCurrentId()){
+            throw new RuntimeException("禁止操作别人的购物车！");
+        }
+//        先对购物车进行清空
+        shoppingCartMapper.clean(BaseContext.getCurrentId());
+//        取出这一次的order，并且如果是再来一单那么就是相当于重新存储一份购物车，然后用户从购物车中进行提交
+        List<OrderDetail> orderDetails=orderDtailMapper.getByOrderId(id);
+//        防止购物车已经存在但是韩式新增的部分
+        orderDetails.forEach((item)->{
+            ShoppingCart shoppingCart =new ShoppingCart();
+            BeanUtils.copyProperties(item,shoppingCart);
+            Long userId= BaseContext.getCurrentId();
+            shoppingCart.setUserId(userId);
+            shoppingCart.setCreateTime(LocalDateTime.now());
+            shoppingCartMapper.add(shoppingCart);
+        });
     }
 }

@@ -15,4 +15,8 @@ public interface OrderService {
     OrderVO searchOrder(Long id);
 
     PageResult historyListPage(OrdersPageQueryDTO ordersPageQueryDTO);
+
+    void cancelOrder(Long id);
+
+    void repetition(Long id);
 }
