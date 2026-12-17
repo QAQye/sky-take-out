@@ -22,6 +22,8 @@ public interface OrderMapper {
     void setPayMethod(String orderNumber, Integer payMethod);
     @Select("select * from orders where id=#{id}")
     Orders getById(Long id);
+    @Select("select count(*) from orders where status=#{status}")
+    int getStatus(Integer status);
 
     Page<Orders> queryorder(OrdersPageQueryDTO ordersPageQueryDTO);
     // 增加一个新增条件的更新

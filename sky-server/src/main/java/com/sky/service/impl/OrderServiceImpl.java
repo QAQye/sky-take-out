@@ -4,9 +4,7 @@ import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
-import com.sky.dto.OrdersPageQueryDTO;
-import com.sky.dto.OrdersPaymentDTO;
-import com.sky.dto.OrdersSubmitDTO;
+import com.sky.dto.*;
 import com.sky.entity.*;
 import com.sky.exception.AddressBookBusinessException;
 import com.sky.exception.OrderBusinessException;
@@ -15,17 +13,20 @@ import com.sky.mapper.*;
 import com.sky.result.PageResult;
 import com.sky.service.OrderService;
 import com.sky.service.ShoppingCartService;
+import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.OrderSubmitVO;
 import com.sky.vo.OrderVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 
@@ -108,16 +109,23 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public String pay(OrdersPaymentDTO ordersPaymentDTO) {
+        Orders orders =new Orders();
+        orders.setPayStatus(Orders.PAID);
+        orders.setPayMethod(ordersPaymentDTO.getPayMethod());
+        orders.setStatus(Orders.TO_BE_CONFIRMED);
+        String delivery= orderMapper.getDeliveryByNumber(ordersPaymentDTO.getOrderNumber());
         orderMapper.setPayMethod(ordersPaymentDTO.getOrderNumber(),ordersPaymentDTO.getPayMethod());
         orderMapper.updatePayStatus(ordersPaymentDTO.getOrderNumber(),Orders.PAID);
         orderMapper.updateOrderStatus(ordersPaymentDTO.getOrderNumber(),Orders.TO_BE_CONFIRMED);
-        String delivery= orderMapper.getDeliveryByNumber(ordersPaymentDTO.getOrderNumber());
         return delivery;
     }
 
     @Override
     public OrderVO searchOrder(Long id) {
         Orders order=orderMapper.getById(id);
+        if (order == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
         OrderVO orderVO=new OrderVO();
         List<OrderDetail>  orderDetails=orderDtailMapper.getByOrderId(id);
         BeanUtils.copyProperties(order,orderVO);
@@ -167,7 +175,7 @@ public class OrderServiceImpl implements OrderService {
         if (orders ==null){
             throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
         }
-        if(orders.getUserId()!=BaseContext.getCurrentId()){
+        if(!Objects.equals(orders.getUserId(), BaseContext.getCurrentId())){
             throw new RuntimeException("禁止操作别人的订单！");
         }
         if(orders.getStatus()>4){
@@ -218,5 +226,108 @@ public class OrderServiceImpl implements OrderService {
             shoppingCart.setCreateTime(LocalDateTime.now());
             shoppingCartMapper.add(shoppingCart);
         });
+    }
+
+    @Override
+    public void adminCancelOrder(OrdersCancelDTO ordersCancelDTO) {
+//        1待付款、2待接单、3已接单、4派送中、5已完成，6已取消
+//        对于商家而言，给名原因可以直接取消待付款的订单
+//        对于商家而言可以取消待接单、已经接单、派送中并且支付了的订单需要退钱
+//        不能取消已经完成的订单和已经取消的订单
+        Orders storgOrder=new Orders();
+        Orders order =orderMapper.getById(ordersCancelDTO.getId());
+        if(order.getStatus()==Orders.PENDING_PAYMENT){
+            storgOrder.setStatus(Orders.CANCELLED);
+        } else if (order.getPayStatus()==Orders.PAID &&(order.getStatus()==Orders.TO_BE_CONFIRMED||order.getStatus()==Orders.CONFIRMED||order.getStatus()==Orders.DELIVERY_IN_PROGRESS)) {
+//            模拟退款
+            //
+            storgOrder.setStatus(Orders.CANCELLED);
+            storgOrder.setPayStatus(Orders.REFUND);
+        } else if (order.getStatus()==Orders.CANCELLED||order.getStatus()==Orders.COMPLETED) {
+            throw new OrderBusinessException("不能取消已经完成或者已经取消的订单！");
+        }else {
+            throw new OrderBusinessException("订单取消操作错误！");
+        }
+        storgOrder.setId(ordersCancelDTO.getId());
+        storgOrder.setCancelReason(ordersCancelDTO.getCancelReason());
+        storgOrder.setCancelTime(LocalDateTime.now());
+        orderMapper.update(storgOrder);
+    }
+
+    @Override
+    public OrderStatisticsVO accountNumber() {
+        OrderStatisticsVO orderStatisticsVO =new OrderStatisticsVO();
+        orderStatisticsVO.setConfirmed(orderMapper.getStatus(Orders.CONFIRMED));
+        orderStatisticsVO.setDeliveryInProgress(orderMapper.getStatus(Orders.DELIVERY_IN_PROGRESS));
+        orderStatisticsVO.setToBeConfirmed(orderMapper.getStatus(Orders.TO_BE_CONFIRMED));
+        return orderStatisticsVO;
+    }
+
+    @Override
+    public void completeOrder(Long id) {
+        Orders oldOrder=orderMapper.getById(id);
+        Orders order =new Orders();
+        order.setId(id);
+//        只有在派送中的状态下才能点击完成按钮
+        if(oldOrder.getStatus()==Orders.DELIVERY_IN_PROGRESS&&oldOrder.getPayStatus()==Orders.PAID){
+//            设置目前状态是已经完成
+            order.setStatus(Orders.COMPLETED);
+            order.setDeliveryTime(LocalDateTime.now());
+        }
+        else{
+            throw  new OrderBusinessException("订单状态错误,此时不能点击完成");
+        }
+        orderMapper.update(order);
+    }
+
+    @Override
+    public void rejectOrder(OrdersRejectionDTO ordersRejectionDTO) {
+        Orders oldOrder=orderMapper.getById(ordersRejectionDTO.getId());
+        Orders order =new Orders();
+        order.setId(ordersRejectionDTO.getId());
+//        只有在待接单的状态下才能进行拒绝接单,其它状态下会直接报错,并且拒绝接单会给用户退款
+        if(oldOrder.getStatus()==Orders.TO_BE_CONFIRMED&&oldOrder.getPayStatus()==Orders.PAID){
+//            设置目前状态是已经完成
+            order.setStatus(Orders.CANCELLED);
+            order.setPayStatus(Orders.REFUND);
+            order.setCancelTime(LocalDateTime.now());
+            order.setRejectionReason(ordersRejectionDTO.getRejectionReason());
+        }
+        else{
+            throw  new OrderBusinessException("订单状态错误,此时不能点击拒单");
+        }
+        orderMapper.update(order);
+    }
+
+    @Override
+    public void acceptOrder(Long id) {
+        Orders oldOrder=orderMapper.getById(id);
+        Orders order =new Orders();
+        order.setId(id);
+//        只有在待接单的状态下才能进行接单
+        if(oldOrder.getStatus()==Orders.TO_BE_CONFIRMED&&oldOrder.getPayStatus()==Orders.PAID){
+//            设置目前状态是已经完成,设置目前订单的状态是已经接单的状态
+            order.setStatus(Orders.CONFIRMED);
+        }
+        else{
+            throw  new OrderBusinessException("订单状态错误,此时不能点击接单");
+        }
+        orderMapper.update(order);
+    }
+
+    @Override
+    public void delveryOrder(Long id) {
+        Orders oldOrder=orderMapper.getById(id);
+        Orders order =new Orders();
+        order.setId(id);
+//        只有在已接单的状态下才能进行派送
+        if(oldOrder.getStatus()==Orders.CONFIRMED&&oldOrder.getPayStatus()==Orders.PAID){
+//            设置目前状态是派送中
+            order.setStatus(Orders.DELIVERY_IN_PROGRESS);
+        }
+        else{
+            throw new OrderBusinessException("订单状态错误,此时不能点击接单");
+        }
+        orderMapper.update(order);
     }
 }

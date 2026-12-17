@@ -1,6 +1,7 @@
 package com.sky.controller.user;
 
 import com.github.pagehelper.Page;
+import com.sky.context.BaseContext;
 import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.dto.OrdersPaymentDTO;
 import com.sky.dto.OrdersSubmitDTO;
@@ -46,6 +47,8 @@ public class OrderController {
     @ApiOperation("查看历史订单")
     @GetMapping("/historyOrders")
     public Result<PageResult> history(OrdersPageQueryDTO ordersPageQueryDTO){
+//        如果不加上这一行就会查询到别人的订单
+        ordersPageQueryDTO.setUserId(BaseContext.getCurrentId());
         PageResult pageResult=orderService.historyListPage(ordersPageQueryDTO);
         return Result.success(pageResult);
     }
