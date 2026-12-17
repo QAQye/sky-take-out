@@ -9,6 +9,9 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 import org.springframework.core.annotation.Order;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Mapper
 public interface OrderMapper {
     public void add(Orders order);
@@ -28,4 +31,7 @@ public interface OrderMapper {
     Page<Orders> queryorder(OrdersPageQueryDTO ordersPageQueryDTO);
     // 增加一个新增条件的更新
     void update(Orders order);
+//    查出时间时间超过15分钟的订单或者时间超过多久的订单
+    @Select("select * from orders where status=#{pendingPayment} and order_time<#{time} ")
+    List<Orders> getByStatusAndOrderTime(Integer pendingPayment, LocalDateTime time);
 }
