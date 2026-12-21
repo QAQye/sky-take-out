@@ -24,8 +24,8 @@ public class OrderTask {
 //    }
     @Autowired
     OrderMapper orderMapper;
-//    @Scheduled(cron ="0 * * * * ?")
-    @Scheduled(cron ="2/10 * * * * ?")
+    @Scheduled(cron ="0 * * * * ?")
+//    @Scheduled(cron ="2/10 * * * * ?")
     public void monitoringPay(){
 //        如果采用这种方式如果一旦订单变多循环次数也很多会造成性能很差
 //        List<Orders>orders =orderMapper.getPayStatusList(Orders.UN_PAID);
@@ -48,6 +48,9 @@ public class OrderTask {
         log.info("定时处理超时订单:{}",LocalDateTime.now());
         LocalDateTime time =LocalDateTime.now().plusMinutes(-5);
         List<Orders> orders=orderMapper.getByStatusAndOrderTime(Orders.PENDING_PAYMENT,time);
+        if (orders ==null ||orders.size()==0){
+            return;
+        }
         orders.forEach((order)->{
             order.setStatus(Orders.CANCELLED);
             order.setCancelTime(LocalDateTime.now());
@@ -56,8 +59,8 @@ public class OrderTask {
         });
 
     }
-//    @Scheduled(cron ="0 0 2 * * ?")
-    @Scheduled(cron ="0/10 * * * * ?")
+    @Scheduled(cron ="0 0 2 * * ?")
+//    @Scheduled(cron ="0/10 * * * * ?")
     public void monitoringComplete(){
 //        List<Orders>orders =orderMapper.getStatusList(Orders.DELIVERY_IN_PROGRESS);
 //        if (orders==null||orders.size()==0){
@@ -73,6 +76,9 @@ public class OrderTask {
         log.info("定时处理派送中的订单:{}",LocalDateTime.now());
         LocalDateTime time =LocalDateTime.now().plusHours(-1);
         List<Orders> orders=orderMapper.getByStatusAndOrderTime(Orders.DELIVERY_IN_PROGRESS,time);
+        if (orders ==null ||orders.size()==0){
+            return;
+        }
         orders.forEach((order)->{
             order.setStatus(Orders.COMPLETED);
             order.setDeliveryTime(LocalDateTime.now());

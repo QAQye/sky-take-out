@@ -30,4 +30,6 @@ public interface OrderService {
     void acceptOrder(Long id);
 
     void delveryOrder(Long id);
+
+    void pushOrder(Long id);
 }

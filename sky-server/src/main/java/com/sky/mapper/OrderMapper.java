@@ -19,8 +19,8 @@ public interface OrderMapper {
     void updatePayStatus(String orderNumber, int i);
     @Update("update orders set status=#{i} where number=#{orderNumber}")
     void updateOrderStatus(String orderNumber, int i);
-    @Select("select orders.estimated_delivery_time from orders where number=#{orderNumber}")
-    String getDeliveryByNumber(String orderNumber);
+    @Select("select * from orders where number=#{orderNumber}")
+    Orders getByNumber(String orderNumber);
     @Update("update orders set pay_method=#{payMethod} where number=#{orderNumber}")
     void setPayMethod(String orderNumber, Integer payMethod);
     @Select("select * from orders where id=#{id}")

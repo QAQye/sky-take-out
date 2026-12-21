@@ -6,6 +6,8 @@ import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
 import com.sky.dto.*;
 import com.sky.entity.*;
+import com.sky.event.PaySuccessEvent;
+import com.sky.event.PushOrderEvent;
 import com.sky.exception.AddressBookBusinessException;
 import com.sky.exception.OrderBusinessException;
 import com.sky.exception.ShoppingCartBusinessException;
@@ -18,6 +20,7 @@ import com.sky.vo.OrderSubmitVO;
 import com.sky.vo.OrderVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -42,6 +45,9 @@ public class OrderServiceImpl implements OrderService {
     AddressBookMapper addressBookMapper;
     @Autowired
     private UserMapper userMapper;
+    //增加事件发布器对象
+    @Autowired
+    private ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     @Override
@@ -113,10 +119,13 @@ public class OrderServiceImpl implements OrderService {
         orders.setPayStatus(Orders.PAID);
         orders.setPayMethod(ordersPaymentDTO.getPayMethod());
         orders.setStatus(Orders.TO_BE_CONFIRMED);
-        String delivery= orderMapper.getDeliveryByNumber(ordersPaymentDTO.getOrderNumber());
+        Orders payOrder= orderMapper.getByNumber(ordersPaymentDTO.getOrderNumber());
+        String delivery=payOrder.getEstimatedDeliveryTime().toString();
         orderMapper.setPayMethod(ordersPaymentDTO.getOrderNumber(),ordersPaymentDTO.getPayMethod());
         orderMapper.updatePayStatus(ordersPaymentDTO.getOrderNumber(),Orders.PAID);
         orderMapper.updateOrderStatus(ordersPaymentDTO.getOrderNumber(),Orders.TO_BE_CONFIRMED);
+//        在完成支付之后发布一个事件，之后我们的controller捕捉到事件之后就会和前端来建立一个连接
+        applicationEventPublisher.publishEvent(new PaySuccessEvent(ordersPaymentDTO.getOrderNumber(),payOrder.getId()));
         return delivery;
     }
 
@@ -330,4 +339,19 @@ public class OrderServiceImpl implements OrderService {
         }
         orderMapper.update(order);
     }
+
+    @Override
+    public void pushOrder(Long id) {
+        Orders orders =orderMapper.getById(id);
+        if(orders==null){
+            new OrderBusinessException("订单不存在");
+        }
+        if(orders.getStatus()==Orders.TO_BE_CONFIRMED){
+            applicationEventPublisher.publishEvent(new PushOrderEvent(orders.getNumber(),orders.getId()));
+        }
+        else{
+            new OrderBusinessException("订单状态已经发生变化，请刷新后查看");
+        }
+    }
+
 }

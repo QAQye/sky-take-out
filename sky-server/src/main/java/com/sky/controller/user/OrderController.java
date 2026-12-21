@@ -66,4 +66,10 @@ public class OrderController {
         orderService.repetition(id);
         return Result.success();
     }
+    @ApiOperation("用户催单")
+    @GetMapping("/reminder/{id}")
+    public Result pushOrder(@PathVariable("id") Long id){
+        orderService.pushOrder(id);
+        return Result.success();
+    }
 }
