@@ -115,15 +115,13 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public String pay(OrdersPaymentDTO ordersPaymentDTO) {
-        Orders orders =new Orders();
-        orders.setPayStatus(Orders.PAID);
-        orders.setPayMethod(ordersPaymentDTO.getPayMethod());
-        orders.setStatus(Orders.TO_BE_CONFIRMED);
         Orders payOrder= orderMapper.getByNumber(ordersPaymentDTO.getOrderNumber());
         String delivery=payOrder.getEstimatedDeliveryTime().toString();
-        orderMapper.setPayMethod(ordersPaymentDTO.getOrderNumber(),ordersPaymentDTO.getPayMethod());
-        orderMapper.updatePayStatus(ordersPaymentDTO.getOrderNumber(),Orders.PAID);
-        orderMapper.updateOrderStatus(ordersPaymentDTO.getOrderNumber(),Orders.TO_BE_CONFIRMED);
+        payOrder.setPayStatus(Orders.PAID);
+        payOrder.setPayMethod(ordersPaymentDTO.getPayMethod());
+        payOrder.setStatus(Orders.TO_BE_CONFIRMED);
+        payOrder.setCheckoutTime(LocalDateTime.now());
+        orderMapper.update(payOrder);
 //        在完成支付之后发布一个事件，之后我们的controller捕捉到事件之后就会和前端来建立一个连接
         applicationEventPublisher.publishEvent(new PaySuccessEvent(ordersPaymentDTO.getOrderNumber(),payOrder.getId()));
         return delivery;
