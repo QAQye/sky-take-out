@@ -2,8 +2,7 @@ package com.sky.controller.admin;
 
 import com.sky.result.Result;
 import com.sky.service.ReportService;
-import com.sky.vo.TurnoverReportVO;
-import com.sky.vo.UserReportVO;
+import com.sky.vo.*;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +30,16 @@ public class ReportController {
     public Result<UserReportVO> userStatistics(String begin,String end){
         UserReportVO userrReportVO=reportService.userStatistics(begin,end);
         return Result.success(userrReportVO);
+    }
+    @GetMapping("/ordersStatistics")
+    public Result<OrderReportVO> orderStatistics(String begin, String end){
+        OrderReportVO orderReportVO=reportService.ordersStatistics(begin,end);
+        return Result.success(orderReportVO);
+    }
+    @GetMapping("/top10")
+    public  Result<SalesTop10ReportVO> salesTop10Report(String begin, String end){
+        SalesTop10ReportVO salesTop10ReportVO=reportService.getSalesTop10(begin, end);
+        return Result.success(salesTop10ReportVO);
     }
 
 

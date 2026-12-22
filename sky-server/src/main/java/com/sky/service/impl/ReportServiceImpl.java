@@ -1,15 +1,19 @@
 package com.sky.service.impl;
 
+import com.sky.entity.OrderDetail;
 import com.sky.entity.Orders;
 import com.sky.entity.User;
+import com.sky.mapper.OrderDtailMapper;
 import com.sky.mapper.OrderMapper;
 import com.sky.mapper.UserMapper;
 import com.sky.service.ReportService;
-import com.sky.vo.TurnoverReportVO;
-import com.sky.vo.UserReportVO;
+import com.sky.vo.*;
+import io.swagger.models.auth.In;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.DataFormat;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -17,13 +21,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class ReportServiceImpl implements ReportService {
     @Autowired
     OrderMapper orderMapper;
     @Autowired
     UserMapper userMapper;
+    @Autowired
+    OrderDtailMapper dtailMapper;
     @Override
     public TurnoverReportVO turnoverStatistics(String begin, String end) {
         TurnoverReportVO turnoverReportVO=new TurnoverReportVO();
@@ -43,7 +51,7 @@ public class ReportServiceImpl implements ReportService {
             turnover.put(date, BigDecimal.ZERO);
         });
         orders.forEach(order->{
-            String date =order.getDeliveryTime().toLocalDate().toString();
+            String date =order.getOrderTime().toLocalDate().toString();
             if (turnover.containsKey(date)){
                 BigDecimal all = order.getAmount();
                 turnover.put(date,turnover.get(date).add(all));
@@ -99,5 +107,90 @@ public class ReportServiceImpl implements ReportService {
         userReportVO.setNewUserList(newUserList);
         userReportVO.setTotalUserList(totalUserList);
         return userReportVO;
+    }
+
+    @Override
+    public OrderReportVO ordersStatistics(String begin, String end) {
+        OrderReportVO orderStatisticsVO =new OrderReportVO();
+        List<String> dates=new ArrayList<>();
+        LocalDate datbegin=LocalDate.parse(begin);
+        LocalDate dateend=LocalDate.parse(end);
+        while (!datbegin.isAfter(dateend)){
+            dates.add(datbegin.toString());
+            datbegin =datbegin.plusDays(1);
+        }
+        dateend = dateend.plusDays(1);
+        List<Orders> orders =orderMapper.getDateRange(begin,dateend.toString());
+        int total=orders.size();
+        log.info("订单总数{}",total);
+        Map <String,Integer> orderCountList=new LinkedHashMap<>();
+        Map <String,Integer> orderValidList=new LinkedHashMap<>();
+        dates.forEach((date)->{
+            orderCountList.put(date,0);
+            orderValidList.put(date,0);
+        });
+        orders.forEach((order)->{
+            String date =order.getOrderTime().toLocalDate().toString();
+            if (orderCountList.containsKey(date)){
+                orderCountList.put(date,orderCountList.get(date)+1);
+                if (Orders.COMPLETED.equals(order.getStatus())){
+                    orderValidList.put(date,orderValidList.get(date)+1);
+                }
+            }
+        });
+//        将所有的值相加即可得到这段时间内的总订单数
+        Integer totalsize = orderCountList.values().stream().mapToInt(Integer::intValue).sum();
+        Integer validsize=orderValidList.values().stream().mapToInt(value -> value.intValue()).sum();
+        String dateList=StringUtils.join(dates,",");
+        String orderCountListVo=StringUtils.join(orderCountList.values(),",");
+        String orderValidListVo=StringUtils.join(orderValidList.values(),",");
+        Double rate;
+        if (totalsize>0){
+            rate = (double) validsize/totalsize;
+        }
+        else {
+            rate=0.0;
+        }
+        orderStatisticsVO.setDateList(dateList);
+        orderStatisticsVO.setOrderCompletionRate(rate);
+        orderStatisticsVO.setOrderCountList(orderCountListVo);
+        orderStatisticsVO.setValidOrderCountList(orderValidListVo);
+        orderStatisticsVO.setValidOrderCount(validsize);
+        orderStatisticsVO.setTotalOrderCount(totalsize);
+        return orderStatisticsVO;
+    }
+
+    @Override
+    public SalesTop10ReportVO getSalesTop10(String begin, String end) {
+        SalesTop10ReportVO salesTop10ReportVO =new SalesTop10ReportVO();
+        LocalDate dateend=LocalDate.parse(end);
+        dateend = dateend.plusDays(1);
+        List<Orders> orders=orderMapper.getDateRangeWithComplete(Orders.COMPLETED,begin,dateend.toString());
+        Map<String,Integer> map=new LinkedHashMap<>();
+        orders.forEach((order)->{
+            List<OrderDetail> orderDetail=dtailMapper.getByOrderId(order.getId());
+            orderDetail.forEach((detail)->{
+                if (!map.containsKey(detail.getName())){
+                    map.put(detail.getName(),detail.getNumber());
+                }
+                else {
+                    map.put(detail.getName(),map.get(detail.getName())+1);
+                }
+            });
+        });
+//        先获取键值对然后将其转化为流式处理
+//        相当于降序进行排列最终出来是一个二元组的形式
+        List<Map.Entry<String, Integer>> list = map.entrySet().stream().sorted((a,b)-> Integer.compare(b.getValue(),a.getValue())).limit(10).collect(Collectors.toList());
+        List<String> key = new ArrayList<>();
+        List<Integer> value=new ArrayList<>();
+        for (int i=0;i<list.size();i++){
+            key.add(list.get(i).getKey());
+            value.add(list.get(i).getValue());
+        }
+        String names=StringUtils.join(key,",");
+        salesTop10ReportVO.setNameList(names);
+        String numberList=StringUtils.join(value,",");
+        salesTop10ReportVO.setNumberList(numberList);
+        return salesTop10ReportVO;
     }
 }

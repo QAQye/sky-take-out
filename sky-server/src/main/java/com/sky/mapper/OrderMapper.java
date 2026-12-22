@@ -34,6 +34,8 @@ public interface OrderMapper {
 //    查出时间时间超过15分钟的订单或者时间超过多久的订单
     @Select("select * from orders where status=#{pendingPayment} and order_time<#{time} ")
     List<Orders> getByStatusAndOrderTime(Integer pendingPayment, LocalDateTime time);
-    @Select("select * from orders where status=#{completed} and orders.delivery_time>=#{begin} and orders.delivery_time<#{end}")
+    @Select("select * from orders where status=#{completed} and orders.order_time >=#{begin} and orders.order_time <#{end}")
     List<Orders> getDateRangeWithComplete(Integer completed, String begin, String end);
+    @Select("select * from orders where order_time >=#{begin} and order_time <#{end}")
+    List<Orders> getDateRange(String begin, String end);
 }

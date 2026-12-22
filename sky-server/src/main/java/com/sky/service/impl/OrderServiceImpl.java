@@ -82,22 +82,19 @@ public class OrderServiceImpl implements OrderService {
         order.setConsignee(addressBook.getConsignee());
         orderMapper.add(order);
 //      ---------------------  向订单明细表中插入n条数据 ------------------------
-        OrderDetail orderDetail=new OrderDetail();
-        orderDetail.setOrderId(order.getId());
         shoppingCarts.forEach((carts)->{
+            // 每次循环都创建一个新的订单明细对象
+            OrderDetail orderDetail = new OrderDetail();
+
+            orderDetail.setOrderId(order.getId());
             orderDetail.setName(carts.getName());
-            if(carts.getDishId()!=null){
-                orderDetail.setDishId(carts.getDishId());
-            }
-            if(carts.getDishFlavor()!=null){
-                orderDetail.setDishFlavor(carts.getDishFlavor());
-            }
-            if(carts.getSetmealId()!=null){
-                orderDetail.setSetmealId(carts.getSetmealId());
-            }
+            orderDetail.setDishId(carts.getDishId());
+            orderDetail.setDishFlavor(carts.getDishFlavor());
+            orderDetail.setSetmealId(carts.getSetmealId());
             orderDetail.setNumber(carts.getNumber());
             orderDetail.setAmount(carts.getAmount());
             orderDetail.setImage(carts.getImage());
+
             orderDtailMapper.add(orderDetail);
         });
         //清空当前用户的购物车
