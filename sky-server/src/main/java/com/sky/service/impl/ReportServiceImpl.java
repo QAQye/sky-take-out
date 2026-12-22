@@ -1,5 +1,6 @@
 package com.sky.service.impl;
 
+import com.sky.dto.GoodsSalesDTO;
 import com.sky.entity.OrderDetail;
 import com.sky.entity.Orders;
 import com.sky.entity.User;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -34,12 +36,12 @@ public class ReportServiceImpl implements ReportService {
     OrderDtailMapper dtailMapper;
     @Override
     public TurnoverReportVO turnoverStatistics(String begin, String end) {
+//        这里如果要允许多次查表的情况下可以写为就是一个date的循环。然后在每个循环里在数据库中直接查询出当天的营业额，例如：select sum(amount) from orders where xxxx
         TurnoverReportVO turnoverReportVO=new TurnoverReportVO();
         List <String> dates =new ArrayList<>();
         Map<String, BigDecimal> turnover =new LinkedHashMap<>();
         LocalDate datebegin = LocalDate.parse(begin);
         LocalDate dateend = LocalDate.parse(end);
-
         while (!datebegin.isAfter(dateend)){
             dates.add(datebegin.toString());
             datebegin = datebegin.plusDays(1);
@@ -67,6 +69,11 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     public UserReportVO userStatistics(String begin, String end) {
+//        在这里统计总用户数量和新增用户数量也可以用相应的方法，统计总用户数量的时候可以使用sql：
+//        select count(id) from user where create_time<一个日期,这样统计的就是总的用户数量
+//        如果需要统计新增的用户数量，那么就可以传入一个开始时间和一个结束时间，算出在这期间内的用户就是当天新增的数量
+//        select count(id) from user where create_time<一个日期 and create_time>一个日期
+//        LocalTime.Min,LocalTime.MAX，可以用LocalDateTime来命名一个变量，然后将LocalDateTime.of来进行LocalDate和LocalDateTime之间的转换
         UserReportVO userReportVO =new UserReportVO();
         List <String> dates =new ArrayList<>();
         LocalDate datebegin = LocalDate.parse(begin);
@@ -162,35 +169,50 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     public SalesTop10ReportVO getSalesTop10(String begin, String end) {
-        SalesTop10ReportVO salesTop10ReportVO =new SalesTop10ReportVO();
-        LocalDate dateend=LocalDate.parse(end);
-        dateend = dateend.plusDays(1);
-        List<Orders> orders=orderMapper.getDateRangeWithComplete(Orders.COMPLETED,begin,dateend.toString());
-        Map<String,Integer> map=new LinkedHashMap<>();
-        orders.forEach((order)->{
-            List<OrderDetail> orderDetail=dtailMapper.getByOrderId(order.getId());
-            orderDetail.forEach((detail)->{
-                if (!map.containsKey(detail.getName())){
-                    map.put(detail.getName(),detail.getNumber());
-                }
-                else {
-                    map.put(detail.getName(),map.get(detail.getName())+1);
-                }
-            });
+//        这个方法可以优化，这里数据库查询的次数太多了，因此可以用聚合函数进行优化，可以使用groupby来进行分组，使用sum来进行数量的统计
+//        SalesTop10ReportVO salesTop10ReportVO =new SalesTop10ReportVO();
+//        LocalDate dateend=LocalDate.parse(end);
+//        dateend = dateend.plusDays(1);
+//        List<Orders> orders=orderMapper.getDateRangeWithComplete(Orders.COMPLETED,begin,dateend.toString());
+//        Map<String,Integer> map=new LinkedHashMap<>();
+//        orders.forEach((order)->{
+//            List<OrderDetail> orderDetail=dtailMapper.getByOrderId(order.getId());
+//            orderDetail.forEach((detail)->{
+//                if (!map.containsKey(detail.getName())){
+//                    map.put(detail.getName(),detail.getNumber());
+//                }
+//                else {
+//                    map.put(detail.getName(),map.get(detail.getName())+1);
+//                }
+//            });
+//        });
+////        先获取键值对然后将其转化为流式处理
+////        相当于降序进行排列最终出来是一个二元组的形式
+//        List<Map.Entry<String, Integer>> list = map.entrySet().stream().sorted((a,b)-> Integer.compare(b.getValue(),a.getValue())).limit(10).collect(Collectors.toList());
+//        List<String> key = new ArrayList<>();
+//        List<Integer> value=new ArrayList<>();
+//        for (int i=0;i<list.size();i++){
+//            key.add(list.get(i).getKey());
+//            value.add(list.get(i).getValue());
+//        }
+//        String names=StringUtils.join(key,",");
+//        salesTop10ReportVO.setNameList(names);
+//        String numberList=StringUtils.join(value,",");
+//        salesTop10ReportVO.setNumberList(numberList);
+//        return salesTop10ReportVO;
+//        在这里可以使用聚合函数来进行数据库的查询这样就只需要查询一次
+        LocalDateTime datbegin=LocalDateTime.of(LocalDate.parse(begin), LocalTime.MIN);
+        LocalDateTime dateend=LocalDateTime.of(LocalDate.parse(end), LocalTime.MAX);
+        List<GoodsSalesDTO> goodsSales= dtailMapper.selectByTop10(datbegin.toString(),dateend.toString());
+        List<String> names=new ArrayList<>();
+        List<Integer> numbers=new ArrayList<>();
+        goodsSales.forEach((goods)->{
+            names.add(goods.getName());
+            numbers.add(goods.getNumber());
         });
-//        先获取键值对然后将其转化为流式处理
-//        相当于降序进行排列最终出来是一个二元组的形式
-        List<Map.Entry<String, Integer>> list = map.entrySet().stream().sorted((a,b)-> Integer.compare(b.getValue(),a.getValue())).limit(10).collect(Collectors.toList());
-        List<String> key = new ArrayList<>();
-        List<Integer> value=new ArrayList<>();
-        for (int i=0;i<list.size();i++){
-            key.add(list.get(i).getKey());
-            value.add(list.get(i).getValue());
-        }
-        String names=StringUtils.join(key,",");
-        salesTop10ReportVO.setNameList(names);
-        String numberList=StringUtils.join(value,",");
-        salesTop10ReportVO.setNumberList(numberList);
+        SalesTop10ReportVO salesTop10ReportVO=new SalesTop10ReportVO();
+        salesTop10ReportVO.setNameList(StringUtils.join(names,","));
+        salesTop10ReportVO.setNumberList(StringUtils.join(numbers,","));
         return salesTop10ReportVO;
     }
 }
